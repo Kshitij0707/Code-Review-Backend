@@ -1,0 +1,2 @@
+ALTER TABLE IF EXISTS reviews DROP CONSTRAINT IF EXISTS reviews_status_check;
+
