@@ -74,11 +74,14 @@ public class PasswordResetService {
         PasswordResetToken resetToken = resetTokens.save(new PasswordResetToken(
                 user, hashToken(rawToken), now.plus(tokenTtl)));
 
+        long deliveryStartedAt = System.nanoTime();
         try {
             emailSender.sendResetLink(user.getEmail(), rawToken);
         } catch (RuntimeException exception) {
             resetTokens.consumeIfValid(resetToken.getId(), Instant.now());
-            logger.warn("Password reset email delivery failed; reset token was invalidated");
+            long deliveryElapsedMs = (System.nanoTime() - deliveryStartedAt) / 1_000_000;
+            logger.warn("Password reset email delivery failed after {} ms; reset token was invalidated",
+                    deliveryElapsedMs, exception);
         }
     }
 

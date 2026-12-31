@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -85,6 +86,22 @@ class PasswordResetServiceTests {
         assertThrows(PasswordResetUnavailableException.class,
                 () -> passwordResetService.requestReset(new ForgotPasswordRequest("person@example.com")));
         verify(users, never()).findByEmailForUpdate(any(String.class));
+    }
+
+    @Test
+    void failedEmailDeliveryInvalidatesTheNewResetToken() {
+        User user = new User("Person", "person@example.com", "old-hash");
+        when(emailSender.isConfigured()).thenReturn(true);
+        when(users.findByEmailForUpdate("person@example.com")).thenReturn(Optional.of(user));
+        when(resetTokens.save(any(PasswordResetToken.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        doThrow(new IllegalStateException("SMTP connection timed out"))
+                .when(emailSender).sendResetLink(eq(user.getEmail()), any(String.class));
+
+        passwordResetService.requestReset(new ForgotPasswordRequest("person@example.com"));
+
+        ArgumentCaptor<PasswordResetToken> savedToken = ArgumentCaptor.forClass(PasswordResetToken.class);
+        verify(resetTokens).save(savedToken.capture());
+        verify(resetTokens).consumeIfValid(eq(savedToken.getValue().getId()), any(Instant.class));
     }
 
     @Test
