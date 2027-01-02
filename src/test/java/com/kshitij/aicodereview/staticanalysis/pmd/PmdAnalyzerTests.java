@@ -46,10 +46,30 @@ class PmdAnalyzerTests {
         assertNotNull(result.message());
     }
 
+    @Test
+    void malformedJavaReturnsConciseFailureWithoutStackTrace() {
+        SourceFile source = source("src/BrokenCode.java", "JAVA", """
+                public class BrokenCode {
+                    public static void main(String[] args) {
+                        int count = \"ten\";
+                        System.out.println(message)
+                    }
+                }
+                """);
+
+        AnalysisEngineResult result = analyzer.analyze(List.of(source));
+
+        assertEquals(AnalysisEngineResult.Status.FAILED, result.status());
+        assertTrue(result.message().contains("BrokenCode.java")
+                || result.message().toLowerCase().contains("parse"));
+        assertTrue(result.message().length() < 1000);
+        assertFalse(result.message().contains("java.base")
+                || result.message().contains("at net.sourceforge.pmd"));
+    }
+
     private SourceFile source(String path, String language, String content) {
         return new SourceFile(path, path.substring(path.lastIndexOf('/') + 1), language, content,
                 content.length(), (int) content.lines().count());
     }
 }
-
 

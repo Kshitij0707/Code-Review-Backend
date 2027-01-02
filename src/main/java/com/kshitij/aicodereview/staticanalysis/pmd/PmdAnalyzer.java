@@ -12,9 +12,13 @@ import net.sourceforge.pmd.lang.rule.RulePriority;
 import net.sourceforge.pmd.reporting.Report;
 import net.sourceforge.pmd.reporting.RuleViolation;
 import org.springframework.stereotype.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Component
 public class PmdAnalyzer {
+
+    private static final Logger LOG = LoggerFactory.getLogger(PmdAnalyzer.class);
 
     private static final List<String> RULE_SETS = List.of(
             "category/java/bestpractices.xml",
@@ -34,6 +38,7 @@ public class PmdAnalyzer {
             configuration.setThreads(1);
             List<AnalysisFinding> findings = new ArrayList<>();
             boolean processingFailed;
+            Report report = null;
             try (PmdAnalysis analysis = PmdAnalysis.create(configuration)) {
                 for (String ruleSet : RULE_SETS) {
                     analysis.addRuleSet(analysis.newRuleSetLoader().loadFromResource(ruleSet));
@@ -48,7 +53,7 @@ public class PmdAnalyzer {
                     }
                 }
 
-                Report report = analysis.performAnalysisAndCollectReport();
+                report = analysis.performAnalysisAndCollectReport();
                 for (RuleViolation violation : report.getViolations()) {
                     findings.add(toFinding(violation));
                 }
@@ -57,12 +62,15 @@ public class PmdAnalyzer {
             }
             if (processingFailed) {
                 return new AnalysisEngineResult("PMD", AnalysisEngineResult.Status.FAILED,
-                        findings, "PMD could not analyze one or more Java files");
+                        findings, formatProcessingErrors(report));
             }
             return new AnalysisEngineResult("PMD", AnalysisEngineResult.Status.SUCCEEDED, findings, null);
         } catch (RuntimeException exception) {
+            LOG.error("PMD analysis failed", exception);
+            String reason = conciseReason(exception.getMessage(), null, exception);
             return new AnalysisEngineResult("PMD", AnalysisEngineResult.Status.FAILED,
-                    List.of(), "PMD analysis failed");
+                    List.of(), "PMD analysis failed " + reason);
+
         }
     }
 
@@ -90,5 +98,53 @@ public class PmdAnalyzer {
             default -> AnalysisFinding.Severity.INFO;
         };
     }
-}
 
+    private String formatProcessingErrors(Report report) {
+        List<String> details = new ArrayList<>();
+        for (var error : report.getProcessingErrors()) {
+            if (details.size() >= 5) break;
+            String file = error.getFileId() == null ? "Java source"
+                    : error.getFileId().getOriginalPath();
+            String reason = conciseReason(error.getMsg(), error.getDetail(), error.getError());
+            details.add(file + " " + reason);
+        }
+        for (var error : report.getConfigurationErrors()) {
+            if (details.size() >= 5) break;
+            String rule = error.rule() == null ? "PMD configuration" : error.rule().getName();
+            details.add(rule + " " + conciseReason(error.issue(), null, null));
+        }
+        if (details.isEmpty()) {
+            details.add("Java source could not be parsed");
+        }
+        int total = report.getProcessingErrors().size() + report.getConfigurationErrors().size();
+        String message = "PMD could not parse: " + String.join("; ", details);
+        if (total > details.size()) {
+            message += " (+" + (total - details.size()) + " more)";
+        }
+        return message;
+    }
+
+    private String conciseReason(String message, String detail, Throwable error) {
+        String reason = message;
+        if (reason == null || reason.isBlank()) {
+            reason = detail;
+        }
+        if (reason == null || reason.isBlank()) {
+            reason = error == null ? "Java source parsing failed" : error.getClass().getSimpleName();
+        }
+        int newline = reason.indexOf('\n');
+        if (newline >= 0) {
+            reason = reason.substring(0, newline);
+        }
+        int stackLine = reason.indexOf(" at net.sourceforge.pmd");
+        if (stackLine >= 0) {
+            reason = reason.substring(0, stackLine);
+        }
+        reason = reason.replaceAll("\\b(?:[a-z_$][\\w$]*\\.)+[A-Za-z_$][\\w]*(?:Exception|Error):\\s*", "")
+                .replaceAll("\\s+", " ").trim();
+        if (reason.length() > 240) {
+            reason = reason.substring(0, 237) + "...";
+        }
+        return reason.isBlank() ? "Java source parsing failed" : "- " + reason;
+    }
+}

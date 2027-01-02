@@ -84,7 +84,7 @@ public class CheckstyleAnalyzer {
             checker.process(files);
             if (listener.failed) {
                 return new AnalysisEngineResult("CHECKSTYLE", AnalysisEngineResult.Status.FAILED,
-                        listener.findings, "Checkstyle could not parse one or more Java files");
+                        listener.findings, listener.failureMessage());
             }
             return new AnalysisEngineResult("CHECKSTYLE", AnalysisEngineResult.Status.SUCCEEDED,
                     listener.findings, null);
@@ -118,6 +118,7 @@ public class CheckstyleAnalyzer {
 
         private final Map<String, String> originalPaths;
         private final List<AnalysisFinding> findings = new ArrayList<>();
+        private final List<String> failureDetails = new ArrayList<>();
         private boolean failed;
 
         private FindingListener(Map<String, String> originalPaths) {
@@ -159,6 +160,28 @@ public class CheckstyleAnalyzer {
         @Override
         public void addException(AuditEvent event, Throwable throwable) {
             failed = true;
+            if (failureDetails.size() >= 10) {
+                return;
+            }
+            String temporaryName = event == null || event.getFileName() == null
+                    ? null : new File(event.getFileName()).getName();
+            String file = temporaryName == null ? "Java source"
+                    : originalPaths.getOrDefault(temporaryName, temporaryName);
+            long line = event == null || event.getLine() <= 0 ? -1 : event.getLine();
+            String reason = throwable == null
+                    ? "parser exception"
+                    : throwable.getMessage() == null || throwable.getMessage().isBlank()
+                            ? throwable.getClass().getSimpleName()
+                            : throwable.getMessage().split("\\R", 2)[0];
+            reason = reason.replaceAll("\\b(?:[a-z_$][\\w$]*\\.)+[A-Za-z_$][\\w]*(?:Exception|Error):\\s*", "")
+                    .replaceAll("\\s+", " ").trim();
+            if (reason.length() > 240) {
+                reason = reason.substring(0, 237) + "...";
+            }
+            failureDetails.add(file + (line > 0 ? ":" + line : "") + ": " + reason);
+            findings.add(new AnalysisFinding(file, line > 0 ? (int) line : null,
+                    AnalysisFinding.Severity.HIGH, "PARSE_ERROR", "CHECKSTYLE",
+                    "ParseException", "Java parsing failed", reason));
         }
 
         private static String simpleRuleName(String sourceName) {
@@ -181,6 +204,13 @@ public class CheckstyleAnalyzer {
             }
             return AnalysisFinding.Severity.INFO;
         }
+
+        public String failureMessage() {
+            String message = "Checkstyle could not parse: " + String.join("; ", failureDetails);
+            if (findings.size() > failureDetails.size()) {
+                message += "; additional parser errors omitted";
+            }
+            return message;
+        }
     }
 }
-

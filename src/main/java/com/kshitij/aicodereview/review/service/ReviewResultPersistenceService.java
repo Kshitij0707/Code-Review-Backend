@@ -124,8 +124,24 @@ public class ReviewResultPersistenceService {
                         && metric.cyclomaticComplexity() != null)
                 .count();
         if (successfulJavaFiles == 0) {
+            var failedJavaFiles = javaFiles.stream()
+                    .filter(metric -> metric.classCount() == null)
+                    .limit(3)
+                    .toList();
+            if (failedJavaFiles.isEmpty()) {
+                return new ComplexityExecution(AnalysisEngineResult.Status.FAILED,
+                        "Java complexity metrics could not be analyzed");
+            }
+            String details = failedJavaFiles.stream()
+                    .map(metric -> metric.file() + (metric.analysisError() == null
+                            ? " - metrics unavailable"
+                            : " - " + conciseComplexityError(metric.analysisError())))
+                    .collect(Collectors.joining("; "));
+            if (javaFiles.size() > failedJavaFiles.size()) {
+                details += " (+" + (javaFiles.size() - failedJavaFiles.size()) + " more)";
+            }
             return new ComplexityExecution(AnalysisEngineResult.Status.FAILED,
-                    "No Java source files could be analyzed");
+                    "Java complexity unavailable: " + details);
         }
 
         long unavailableFiles = complexity.files().stream()
@@ -140,6 +156,19 @@ public class ReviewResultPersistenceService {
                             + (unavailableFiles == 1 ? " file" : " files"));
         }
         return new ComplexityExecution(AnalysisEngineResult.Status.SUCCEEDED, null);
+    }
+
+    private static String conciseComplexityError(String error) {
+        if (error == null || error.isBlank()) {
+            return "Java parsing failed";
+        }
+        String reason = error.split("\\R", 2)[0]
+                .replaceAll("\\b(?:[a-z_$][\\w$]*\\.)+[A-Za-z_$][\\w]*(?:Exception|Error):\\s*", "")
+                .replaceAll("\\s+", " ").trim();
+        if (reason.length() > 160) {
+            reason = reason.substring(0, 157) + "...";
+        }
+        return reason.isBlank() ? "Java parsing failed" : reason;
     }
 
     record ComplexityExecution(AnalysisEngineResult.Status status, String message) {

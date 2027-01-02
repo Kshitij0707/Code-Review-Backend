@@ -81,7 +81,9 @@ public class JavaParserAnalyzer {
         AnalysisEngineResult.Status status = !parseErrors.isEmpty()
                 ? AnalysisEngineResult.Status.FAILED
                 : AnalysisEngineResult.Status.SUCCEEDED;
-        String message = !parseErrors.isEmpty() ? "JavaParser could not parse one or more Java source files" : null;
+        String message = !parseErrors.isEmpty()
+                ? formatParseErrors(parseErrors)
+                : null;
         return result(status, message, types, callables, fields, recordComponents, parseErrors);
     }
 
@@ -223,4 +225,36 @@ public class JavaParserAnalyzer {
         }
         return callable.getNameAsString() + "(" + parameters + ")";
     }
+
+    private String formatParseErrors(List<ParseError> errors) {
+        List<ParseError> visible = errors.stream().limit(5).toList();
+        List<String> details = new ArrayList<>();
+        for (ParseError error : visible) {
+            String location = error.file() == null ? "Java source" : error.file();
+            if (error.lineNumber() != null) {
+                location += ":" + error.lineNumber();
+            }
+            String description = conciseParseReason(error.description());
+            details.add(location + " - " + description);
+        }
+        String message = "JavaParser could not parse: " + String.join("; ", details);
+        if (errors.size() > visible.size()) {
+            message += " (+" + (errors.size() - visible.size()) + " more)";
+        }
+        return message;
+    }
+
+    private String conciseParseReason(String description) {
+        if (description == null || description.isBlank()) {
+            return "Java source parsing failed";
+        }
+        String reason = description.split("\\R", 2)[0]
+                .replaceAll("\\b(?:[a-z_$][\\w$]*\\.)+[A-Za-z_$][\\w]*(?:Exception|Error):\\s*", "")
+                .replaceAll("\\s+", " ").trim();
+        if (reason.length() > 240) {
+            reason = reason.substring(0, 237) + "...";
+        }
+        return reason.isBlank() ? "Java source parsing failed" : reason;
+    }
+
 }

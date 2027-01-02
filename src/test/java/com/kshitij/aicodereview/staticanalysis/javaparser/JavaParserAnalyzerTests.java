@@ -238,6 +238,16 @@ class JavaParserAnalyzerTests {
                 callable.signature().equals("void notifyAll(String...)")));
     }
 
+    @Test
+    void reportsDetailedParseDiagnosticInEngineMessage() {
+        JavaStructureResult result = analyzer.analyze(List.of(
+                source("src/Broken.java", "JAVA", "class Broken {\n  void run( {\n}")));
+
+        assertEquals(AnalysisEngineResult.Status.FAILED, result.engine().status());
+        assertTrue(result.engine().message().contains("src/Broken.java"));
+        assertTrue(result.engine().message().matches("(?s).*([Pp]arse|[Ee]xpected|[Ee]rror).*"));
+    }
+
     private SourceFile source(String path, String language, String content) {
         return new SourceFile(path, path.substring(path.lastIndexOf('/') + 1), language,
                 content, content.length(), (int) content.lines().count());

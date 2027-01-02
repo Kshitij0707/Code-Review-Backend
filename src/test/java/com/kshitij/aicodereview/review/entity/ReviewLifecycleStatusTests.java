@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import com.kshitij.aicodereview.staticanalysis.model.AnalysisEngineResult;
 import com.kshitij.aicodereview.user.entity.User;
 import org.junit.jupiter.api.Test;
 
@@ -42,5 +43,17 @@ class ReviewLifecycleStatusTests {
         assertNotNull(review.getCompletedAt());
         assertEquals("Public GitHub source acquisition failed", review.getFailureReason());
     }
-}
 
+    @Test
+    void engineExecutionAndFailureReasonPreserveLongDiagnosticText() {
+        Review review = new Review(new User("User", "user@example.com", "hash"), "Long diagnostics");
+        String longMessage = "Detailed compiler diagnostic ".repeat(100);
+
+        ReviewEngineExecution execution = new ReviewEngineExecution(
+                review, "SPOTBUGS", AnalysisEngineResult.Status.FAILED, longMessage);
+        review.markFailed(longMessage);
+
+        assertEquals(longMessage, execution.getMessage());
+        assertEquals(longMessage, review.getFailureReason());
+    }
+}

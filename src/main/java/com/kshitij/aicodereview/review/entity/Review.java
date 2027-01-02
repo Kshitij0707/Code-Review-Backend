@@ -41,7 +41,7 @@ public class Review {
     @Column(name = "completed_at")
     private Instant completedAt;
 
-    @Column(name = "failure_reason", length = 2000)
+    @Column(name = "failure_reason", columnDefinition = "text")
     private String failureReason;
 
     @Column(name = "source_repository_url", length = 500)
@@ -146,4 +146,3 @@ public class Review {
         FAILED
     }
 }
-

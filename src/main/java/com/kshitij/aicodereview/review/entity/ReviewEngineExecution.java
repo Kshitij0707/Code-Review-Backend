@@ -32,7 +32,7 @@ public class ReviewEngineExecution {
     @Column(nullable = false, length = 20)
     private AnalysisEngineResult.Status status;
 
-    @Column(length = 2000)
+    @Column(columnDefinition = "text")
     private String message;
 
     @Column(name = "started_at", nullable = false, updatable = false)
@@ -61,4 +61,3 @@ public class ReviewEngineExecution {
     public String getMessage() { return message; }
     public Instant getStartedAt() { return startedAt; }
 }
-

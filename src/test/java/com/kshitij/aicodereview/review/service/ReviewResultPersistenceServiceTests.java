@@ -31,7 +31,7 @@ class ReviewResultPersistenceServiceTests {
         var execution = ReviewResultPersistenceService.complexityExecution(report);
 
         assertEquals(AnalysisEngineResult.Status.FAILED, execution.status());
-        assertEquals("No Java source files could be analyzed", execution.message());
+        assertEquals("Java complexity unavailable: Broken.java - unavailable", execution.message());
     }
 
     @Test
@@ -68,4 +68,3 @@ class ReviewResultPersistenceServiceTests {
         return new FileComplexityMetrics(file, language, 0, 1, 1, 1.0, cyclomatic, null, null);
     }
 }
-
