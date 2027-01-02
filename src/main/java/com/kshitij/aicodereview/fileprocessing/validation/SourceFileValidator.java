@@ -1,5 +1,6 @@
 package com.kshitij.aicodereview.fileprocessing.validation;
 
+import com.kshitij.aicodereview.fileprocessing.model.SourceFile;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
@@ -129,15 +130,6 @@ public class SourceFileValidator {
     }
 
     public int countLines(String content) {
-        if (content.isEmpty()) {
-            return 0;
-        }
-        int lines = 1;
-        for (int index = 0; index < content.length(); index++) {
-            if (content.charAt(index) == '\n') {
-                lines++;
-            }
-        }
-        return lines;
+        return SourceFile.countPhysicalLines(content);
     }
 }

@@ -62,7 +62,8 @@ class ComplexityAnalysisServiceTests {
                 "# counted comment\n\nprint('hello')\n")));
 
         assertEquals(1, report.totalFiles());
-        assertEquals(2, report.totalLinesOfCode());
+        assertEquals(3, report.totalLinesOfCode());
+        assertEquals(3, report.files().getFirst().linesOfCode());
         assertNull(report.totalClasses());
         assertNull(report.totalMethods());
         assertNull(report.cyclomaticComplexity());
@@ -177,6 +178,60 @@ class ComplexityAnalysisServiceTests {
         assertNull(report.cyclomaticComplexity());
         assertNull(report.maintainabilityIndex());
         assertThrows(UnsupportedOperationException.class, () -> report.files().clear());
+    }
+
+    @Test
+    void countsPhysicalLinesIncludingBlankLinesWithoutTrailingNewlineForFileAndReview() {
+        String content = String.join("\n", List.of(
+                "public class Main {",
+                "    public static void main(String[] args) {",
+                "",
+                "        int a = 1;",
+                "",
+                "        int b = 2;",
+                "        System.out.println(a + b);",
+                "",
+                "        if (a < b) {",
+                "            System.out.println(\"less\");",
+                "        }",
+                "",
+                "        for (int i = 0; i < 3; i++) {",
+                "            System.out.println(i);",
+                "        }",
+                "",
+                "    }",
+                "    // helper methods",
+                "    private static int add(int left, int right) {",
+                "        return left + right;",
+                "    }",
+                "",
+                "    private static void log(String message) {",
+                "        System.out.println(message);",
+                "    }",
+                "    private static final String LABEL = \"demo\";",
+                "}",
+                "// end",
+                "// physical LOC includes this line"));
+
+        var report = service.analyze(List.of(source("Main.java", "JAVA", content)));
+
+        assertEquals(29, content.split("\\R", -1).length);
+        assertEquals(6, content.lines().filter(String::isBlank).count());
+        assertEquals(23, content.lines().filter(line -> !line.isBlank()).count());
+        assertEquals(29, report.files().getFirst().linesOfCode());
+        assertEquals(29, report.totalLinesOfCode());
+    }
+
+    @Test
+    void emptyAndWhitespaceOnlyFilesUsePhysicalLineCounts() {
+        var report = service.analyze(List.of(
+                source("Empty.java", "JAVA", ""),
+                source("Whitespace.java", "JAVA", " \n\t")));
+
+        assertEquals(2, report.totalFiles());
+        assertEquals(2, report.totalLinesOfCode());
+        assertEquals(0, report.files().get(0).linesOfCode());
+        assertEquals(2, report.files().get(1).linesOfCode());
     }
 
     private SourceFile source(String path, String language, String content) {

@@ -50,7 +50,10 @@ class ReviewReportServiceTests {
         var html = service.export(reviewId, principal, ReportFormat.HTML);
         var pdf = service.export(reviewId, principal, ReportFormat.PDF);
 
-        assertTrue(new String(markdown.content(), StandardCharsets.UTF_8).contains("Review <unsafe>"));
+        String markdownText = new String(markdown.content(), StandardCharsets.UTF_8);
+        assertTrue(markdownText.contains("Review <unsafe>"));
+        assertTrue(markdownText.contains("- Lines of code: 29"));
+        assertTrue(markdownText.contains("### src/Main.java\n- Language: JAVA\n- Size: 4096 bytes\n- Lines of code: 29"));
         assertEquals("review-" + reviewId + ".markdown", markdown.filename());
         assertTrue(new String(html.content(), StandardCharsets.UTF_8).contains("&lt;unsafe&gt;"));
         assertFalse(new String(html.content(), StandardCharsets.UTF_8).contains("<unsafe>"));
@@ -64,6 +67,8 @@ class ReviewReportServiceTests {
             assertTrue(text.contains("Code Review Findings"));
             assertTrue(text.contains("Complexity Metrics"));
             assertTrue(text.contains("Generated Documentation"));
+            assertTrue(text.contains("LINES OF CODE"));
+            assertTrue(text.contains("29"));
         } catch (java.io.IOException exception) {
             throw new AssertionError(exception);
         }
@@ -125,9 +130,9 @@ class ReviewReportServiceTests {
 
     private ReviewDetailsResponse review(UUID id, Review.Status status, List<ReviewIssueResponse> issues) {
         ReviewDetailsResponse.ComplexityMetrics complexity =
-                new ReviewDetailsResponse.ComplexityMetrics(1, 120, 2, 8, 14.0, 12, 82.0);
+                new ReviewDetailsResponse.ComplexityMetrics(1, 29, 2, 8, 14.0, 12, 82.0);
         List<ReviewFileResponse> files = List.of(
-                new ReviewFileResponse("src/Main.java", "Main.java", "JAVA", 4096, 120, 2, 8, 14.0, 12, 82.0));
+                new ReviewFileResponse("src/Main.java", "Main.java", "JAVA", 4096, 29, 2, 8, 14.0, 12, 82.0));
         List<ReviewEngineResponse> engines = List.of(
                 new ReviewEngineResponse("CHECKSTYLE", AnalysisEngineResult.Status.SUCCEEDED, null, Instant.now()),
                 new ReviewEngineResponse("PMD", AnalysisEngineResult.Status.FAILED, "One or more PMD violations were found.", Instant.now()),

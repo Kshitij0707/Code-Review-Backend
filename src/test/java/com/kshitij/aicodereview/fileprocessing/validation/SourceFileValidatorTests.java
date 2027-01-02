@@ -34,5 +34,14 @@ class SourceFileValidatorTests {
         assertThrows(IllegalArgumentException.class,
                 () -> validator.validateAndDecode(new byte[]{0, 1, 2}, "file.java"));
     }
+
+    @Test
+    void countsPhysicalLinesIncludingWhitespaceAndExcludingTrailingPhantomLine() {
+        assertEquals(0, validator.countLines(""));
+        assertEquals(1, validator.countLines(" \t"));
+        assertEquals(2, validator.countLines("first\n\n"));
+        assertEquals(2, validator.countLines("first\r\nsecond"));
+        assertEquals(2, validator.countLines("first\nsecond\n"));
+    }
 }
 

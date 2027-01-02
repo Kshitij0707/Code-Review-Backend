@@ -101,8 +101,11 @@ public class ReviewQueryService {
                         document.getScope(), document.getSymbol(), document.getFormat(),
                         document.getContent(), document.getCreatedAt()))
                 .toList();
+        int totalLinesOfCode = Math.toIntExact(files.stream()
+                .mapToLong(ReviewFileResponse::linesOfCode)
+                .sum());
         var report = complexityReports.findByReview_Id(reviewId).map(value ->
-                new ReviewDetailsResponse.ComplexityMetrics(value.getTotalFiles(), value.getTotalLinesOfCode(),
+                new ReviewDetailsResponse.ComplexityMetrics(value.getTotalFiles(), totalLinesOfCode,
                         value.getTotalClasses(), value.getTotalMethods(), value.getAverageMethodLength(),
                         value.getCyclomaticComplexity(), value.getMaintainabilityIndex())).orElse(null);
         return new ReviewDetailsResponse(review.getId(), review.getTitle(), review.getStatus(),

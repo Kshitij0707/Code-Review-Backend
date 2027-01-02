@@ -28,7 +28,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 
 /**
- * Calculates nonblank physical lines (including comment-only lines), named Java methods, and Java types.
+ * Calculates physical source lines, named Java methods, and Java types.
  * Method length is the inclusive source-line span. Cyclomatic complexity starts at one per method and
  * adds one for each if/loop/catch/ternary decision, non-default switch entry, and && or || operator.
  * Maintainability index remains unavailable until a defined formula is implemented.
@@ -49,7 +49,7 @@ public class ComplexityAnalysisService {
         int successfullyAnalyzedJavaFiles = 0;
 
         for (SourceFile file : files) {
-            int linesOfCode = countLinesOfCode(file.content());
+            int linesOfCode = file.lineCount();
             totalLines += linesOfCode;
             FileComplexityMetrics fileMetrics = analyzeFile(file, linesOfCode);
             metrics.add(fileMetrics);
@@ -166,18 +166,6 @@ public class ComplexityAnalysisService {
         return current == method;
     }
 
-    private int countLinesOfCode(String content) {
-        if (content == null || content.isEmpty()) {
-            return 0;
-        }
-        int count = 0;
-        for (String line : content.split("\\R", -1)) {
-            if (!line.isBlank()) {
-                count++;
-            }
-        }
-        return count;
-    }
 
     private FileComplexityMetrics unavailable(SourceFile file, int linesOfCode, String error) {
         return new FileComplexityMetrics(file.relativePath(), file.language(), linesOfCode,
