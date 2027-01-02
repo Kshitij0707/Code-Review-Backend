@@ -77,6 +77,9 @@ public class SpotBugsAnalyzer {
         } catch (IOException | RuntimeException exception) {
             logger.error("SpotBugs analysis failed", exception);
             return failed("SpotBugs analysis failed");
+        } catch (LinkageError error) {
+            logger.error("SpotBugs could not initialize in this runtime", error);
+            return failed("SpotBugs could not initialize in this runtime");
         } finally {
             deleteTemporaryDirectory(temporaryDirectory);
         }
